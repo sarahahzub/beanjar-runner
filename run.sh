@@ -137,6 +137,9 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = labpcm ]; then
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = esdbg ]; then
 	# patch 0073 debug: media tests only (avsync, p60, vp9), then the launcher's state
 	LAB_QUICK=1; LAB_TESTS="avsync:120 p60:110 vp9:110"; . /w/lab.sh
+elif [ -n "$booted" ] && { [ "${MODE:-smoke}" = esvp9 ] || [ "${MODE:-smoke}" = esvp9pcm ]; }; then
+	# patch 0073: VP9+Opus 3 times, compressed audio on (esvp9) or off (esvp9pcm)
+	[ "$MODE" = esvp9pcm ] && LAB_OPTS=esaudio=off; LAB_QUICK=1; LAB_TESTS="vp9:110 vp9:110 vp9:110"; . /w/lab.sh
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = levers ]; then
 	. /w/levers.sh
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = gpuguard ]; then
