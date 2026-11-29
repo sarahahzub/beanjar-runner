@@ -140,6 +140,10 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = esdbg ]; then
 elif [ -n "$booted" ] && { [ "${MODE:-smoke}" = esvp9 ] || [ "${MODE:-smoke}" = esvp9pcm ]; }; then
 	# patch 0073: VP9+Opus 3 times, compressed audio on (esvp9) or off (esvp9pcm)
 	[ "$MODE" = esvp9pcm ] && LAB_OPTS=esaudio=off; LAB_QUICK=1; LAB_TESTS="vp9:110 vp9:110 vp9:110"; . /w/lab.sh
+elif [ -n "$booted" ] && { [ "${MODE:-smoke}" = seqes ] || [ "${MODE:-smoke}" = seqpcm ]; }; then
+	# patch 0073: the lab's video sequence (VP9+Opus after the heavy 1080p60 clip), compressed audio on / off
+	[ "$MODE" = seqpcm ] && LAB_OPTS=esaudio=off; LAB_QUICK=1
+	LAB_TESTS="avsync:120 p60:110 vp9:110 mse:120 two:110 vp9:110"; . /w/lab.sh
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = levers ]; then
 	. /w/levers.sh
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = gpuguard ]; then
