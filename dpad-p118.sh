@@ -29,13 +29,15 @@ k BACK; sleep 3; obs fs_after_back "$(cdp eval '!!document.fullscreenElement')"
 obs p118_gpustate "$(gsh "ls -la $APPDIR/data/gpu.state 2>&1 | cut -c1-90")"
 
 st session "Continue where you left off (#42): set it in Settings, open 2 pages, restart: are they back?"
-RADIOS="(function(want){const w=(r,a)=>{for(const e of r.querySelectorAll('*')){if(e.shadowRoot)w(e.shadowRoot,a);if(/RADIO-BUTTON\$/.test(e.tagName))a.push(e)}return a};const b=w(document,[]);const lab=e=>(e.label||e.getAttribute('label')||e.innerText||'').trim();const out=[];for(const t of want){const e=b.find(x=>lab(x).includes(t));if(!e){out.push(t+':missing');continue}e.click();out.push(t+':'+(e.checked===undefined?'?':e.checked))}return out.join('|')+' all='+b.map(lab).join('/')})"
+SETP="(function(v){return new Promise(r=>chrome.settingsPrivate.setPref('session.restore_on_startup',v,'',ok=>r('setPref '+v+' '+ok)))})"
+GETP="new Promise(r=>chrome.settingsPrivate.getPref('session.restore_on_startup',p=>r('value '+p.value)))"
 fresh; nav $SCH://settings/onStartup 8; sleep 5
-obs session_set "$(CDP_MATCH=settings cdp eval "$RADIOS(['New Tab','Continue'])")"
-sleep 3; obs session_pref "$(gsh "grep -o '\"restore_on_startup\":[0-9]*' $PREF")"
+obs session_start "$(CDP_MATCH=settings cdp eval "$GETP")"
+obs session_set "$(CDP_MATCH=settings cdp eval "$SETP(1)") $(CDP_MATCH=settings cdp eval "$GETP")"
+sleep 12; obs session_pref "$(gsh "grep -o '\"restore_on_startup\":[0-9][0-9]*' $PREF")"
 nav $W/a.html; timeout 200 python3 /w/memcdp.py newtab $W/b.html 60 > "$B/session-t2.json" 2>&1; sleep 20
 obs session_before "$(cdp pages)"
 fresh; sleep 10; snap "$OUT/shots/session-after.png"
 obs session_after "$(cdp pages) | $(gsh "cat $T/session.txt")"
 nav $SCH://settings/onStartup 8; sleep 5
-obs session_reset "$(CDP_MATCH=settings cdp eval "$RADIOS(['New Tab'])") pref=$(sleep 3; gsh "grep -o '\"restore_on_startup\":[0-9]*' $PREF")"
+obs session_reset "$(CDP_MATCH=settings cdp eval "$SETP(5)") pref=$(sleep 12; gsh "grep -o '\"restore_on_startup\":[0-9][0-9]*' $PREF")"
