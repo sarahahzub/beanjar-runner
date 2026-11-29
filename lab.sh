@@ -103,6 +103,10 @@ for tst in codecs:40 avsync:120 p60:110 vp9:110 mse:120 iframe:120 youtube:60 tw
 	res lab_$n "$(cut -c1-700 "$B/media-$n.json")"
 done
 gsh "grep -a -E 'open|player|smp|direct|ndl|nohw|close|audio' $T/media.log | cut -c1-200 | tail -n 80" > "$B/media-log.txt"
+# compressed audio (patch 0073): the launcher's startup lines and every audio cfg / load / volume / audio feed line
+gsh "head -n 40 $T/media.log | cut -c1-300; echo ====; grep -a -E 'audio cfg|compressed audio|buffered player|setVolume|smp audio feed|BUFFERSTREAM\\)' $T/media.log | cut -c1-900 | tail -n 60" > "$B/media-esaudio.txt"
+res lab_esaudio_setup "$(grep -a -E 'compressed audio|buffered player' "$B/media-esaudio.txt" | head -n 2 | sed 's/^ *[0-9.]* //' | tr '\n' '|')"
+res lab_esaudio_counts "cfg=$(grep -a -c 'audio cfg:' "$B/media-esaudio.txt") aac_loads=$(grep -a -c '"audio":"AAC"' "$B/media-esaudio.txt") opus_loads=$(grep -a -c '"audio":"OPUS"' "$B/media-esaudio.txt") setvol=$(grep -a -c 'setVolume' "$B/media-esaudio.txt") afeed_ok=$(grep -a 'smp audio feed' "$B/media-esaudio.txt" | grep -a -c '"Ok"') afeed_bad=$(grep -a 'smp audio feed' "$B/media-esaudio.txt" | grep -a -v -c '"Ok"')"
 gsh "grep -a -i -E 'cn-ndl|software|hardware|media' $T/browser.log | cut -c1-200 | tail -n 40" > "$B/media-browser.txt"
 
 # 4. screen saver
