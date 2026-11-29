@@ -22,7 +22,7 @@ waitgone() { local t2=$(date +%s); while [ -n "$(procs)" ] && [ $(( $(date +%s) 
 fwd() { pkill -f 'ssh .*-L 9222' 2>/dev/null; sleep 1
 	(${SSH_ROOT/ssh /ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -N -L 9222:127.0.0.1:9222 } > "$B/fwd.log" 2>&1 &); sleep 4; }
 start() { # $1: optional target URL
-	if [ -n "$1" ]; then gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\",\"params\":{\"target\":\"$1\"}}'" >/dev/null
+	if [ -n "${1:-}" ]; then gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\",\"params\":{\"target\":\"${1:-}\"}}'" >/dev/null
 	else gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\"}'" >/dev/null; fi
 	sleep 20; fwd
 	local n=0; while [ $n -lt 30 ] && ! curl -s -m 3 http://127.0.0.1:9222/json/version >/dev/null; do sleep 3; n=$((n+1)); [ $((n % 8)) = 0 ] && fwd; done
