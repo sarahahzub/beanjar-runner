@@ -36,7 +36,14 @@ gsh "R=/proc/$CP/root; echo uid \$(awk '/^Uid/{print \$2}' /proc/$CP/status); fo
 res jail_view "$(tr '\n' '|' < "$B/jail-view.txt" | cut -c1-900)"
 timeout 60 python3 /w/cdp.py eval "new Promise(r=>{const L=[];addEventListener('gamepadconnected',e=>L.push('connected '+e.gamepad.id));const t0=Date.now();const iv=setInterval(()=>{const p=[...navigator.getGamepads()].filter(Boolean);if(p.length)L.push(((Date.now()-t0)/1000).toFixed(1)+'s '+p.map(g=>g.id+' mapping='+g.mapping+' b0='+(g.buttons[0]&&g.buttons[0].pressed)+' ax0='+(g.axes[0]||0).toFixed(2)).join(';'));},1000);setTimeout(()=>{clearInterval(iv);r(JSON.stringify({secure:isSecureContext,api:typeof navigator.getGamepads,log:L.slice(0,8)}))},20000)})" > "$B/page.txt" 2>&1
 res page_gamepads "$(cut -c1-700 "$B/page.txt")"
+# patch 0072: unplug (vpad killed) and plug in again while the page reads pads; the page should see both
+timeout 60 python3 /w/cdp.py eval "window.__gp=[];addEventListener('gamepadconnected',e=>__gp.push('connected '+e.gamepad.id));addEventListener('gamepaddisconnected',e=>__gp.push('disconnected '+e.gamepad.id));window.__gpiv=setInterval(()=>navigator.getGamepads(),500);'ok'" > /dev/null 2>&1
+gsh "pkill vpad" >/dev/null; sleep 10
+(gsh "/tmp/vpad 'CN Test Pad' 120" > "$B/vpad2.txt" 2>&1 &); sleep 12
+timeout 60 python3 /w/cdp.py eval "JSON.stringify({events:__gp,now:[...navigator.getGamepads()].filter(Boolean).map(g=>g.id)})" > "$B/hotplug.txt" 2>&1
+res hotplug "$(cut -c1-500 "$B/hotplug.txt")"
 gsh "grep -a -i -E 'gamepad|udev|joystick' $T/browser.log | tail -n 10" > "$B/browser-gamepad.txt"
+res cn_gamepad_log "$(gsh "grep -a 'cn-gamepad:' $T/browser.log | cut -c1-160 | tail -n 8" | tr '\n' '|' | cut -c1-900)"
 res browser_log "$(tr '\n' '|' < "$B/browser-gamepad.txt" | cut -c1-500)"
 pkill -f 'ssh .*-L 9222' 2>/dev/null
 gsh "luna-send -n 1 $LS/closeByAppId '{\"id\":\"$ID\"}'; rm -f $T/browser.flags; pkill vpad" >/dev/null
