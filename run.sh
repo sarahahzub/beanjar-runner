@@ -132,6 +132,8 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = fullscreen ]; then
 	. /w/fs.sh
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = lab ]; then
 	. /w/lab.sh
+elif [ -n "$booted" ] && [ "${MODE:-smoke}" = labpcm ]; then
+	LAB_OPTS=esaudio=off; . /w/lab.sh  # lab with media.opts esaudio=off (patch 0073 A/B)
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = levers ]; then
 	. /w/levers.sh
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = gpuguard ]; then

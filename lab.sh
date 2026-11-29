@@ -30,7 +30,7 @@ stop_app() {
 	local p=$(procs); [ -n "$p" ] && gsh "kill -9 $p" >/dev/null; sleep 4; }
 start_lab() { # $1 tag; starts the browser on the lab page with the debug port, records time to page loaded
 	stop_app
-	gsh "printf '%s\n' --remote-debugging-port=9222 > $T/browser.flags; : > $T/media.opts; chmod 644 $T/browser.flags $T/media.opts; chown \$(stat -c %u $T) $T/browser.flags $T/media.opts 2>/dev/null; true"
+	gsh "printf '%s\n' --remote-debugging-port=9222 > $T/browser.flags; echo '${LAB_OPTS:-}' > $T/media.opts; chmod 644 $T/browser.flags $T/media.opts; chown \$(stat -c %u $T) $T/browser.flags $T/media.opts 2>/dev/null; true"
 	mark; local t=$(date +%s)
 	gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\",\"params\":{\"target\":\"$LAB_URL\"}}'" > "$B/$1-launch.txt"
 	sleep 10; fwd
