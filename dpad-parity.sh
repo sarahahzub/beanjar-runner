@@ -26,14 +26,14 @@ memrun() { # memrun LABEL: idle on the NTP 60 s, then 3 more tabs (4 in all) and
 	sleep 30; t=$(pss); [ -n "$t" ] || { sleep 5; t=$(pss); }; snap "$OUT/shots/mem-$1-4tabs.png"
 	obs mem_$1 "idle=[$i] 4tabs=[$t] fg=$(fg | tail -1)"; mlog mem-$1; obs mem_$1_media "$(grep -E 'chrome exited|NOHW|low memory|oom' "$B/media-mem-$1.log" | tail -3 | tr '\n' ';')"; }
 st mem "PSS: idle and 4 tabs, NTP background as shipped, then the other setting (5858) "
-if [ "$VER" = 1.99.5858 ]; then
+if [ "$VER" = 1.99.5858 ]; then  # 5859+: only the shipped setting (solid), below
 	memrun solid
 	close >/dev/null; sleep 10; gsh "sed -i 's/\"show_background_image\":false/\"show_background_image\":true/' $PREF"
 	memrun photo
 	close >/dev/null; sleep 10; gsh "sed -i 's/\"show_background_image\":true/\"show_background_image\":false/' $PREF"
 	obs mem_restored "$(gsh "grep -o '\"show_background_image\":[a-z]*' $PREF")"
 else
-	memrun photo
+	memrun solid
 fi
 flags
 
@@ -79,6 +79,9 @@ st exit "menu: OK opens, UP wraps to Exit, OK"
 fresh; nav $W/a.html; base; pf; toolbar; goto "x>1235 and y0>=38" LEFT 4; k ENTER; sleep 2
 FG=1 k UP; FG=1 k ENTER; sleep 12; obs menu_exit "fg=$(fg | tail -1) procs=[$(procs)]"; snap "$OUT/shots/exit-after.png"
 mlog exit; obs exit_media "$(grep -E 'quitting|SIGTERM|SIGKILL|chrome exited' "$B/media-exit.log" | tail -4 | tr '\n' ';')"
+
+# ---------- parity 1.1.8 (1.99.5859+), both suites
+[ -f /w/dpad-p118.sh ] && . /w/dpad-p118.sh
 
 if [ "${SUITE:-full}" = smoke ]; then
 	st netlog "3 min on the New Tab page with a net log (background requests)"

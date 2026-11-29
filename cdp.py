@@ -159,6 +159,11 @@ def main():
     elif cmd == "eval":
         c = Conn(page()["webSocketDebuggerUrl"])
         print(json.dumps(evaluate(c, sys.argv[2])))
+    elif cmd == "ugeval":  # as eval, with a user gesture (requestFullscreen needs one)
+        c = Conn(page()["webSocketDebuggerUrl"])
+        r = c.call("Runtime.evaluate", {"expression": sys.argv[2], "returnByValue": True, "awaitPromise": True,
+                                        "userGesture": True}, 60)
+        print(json.dumps(r.get("result", {}).get("result", {}).get("value", r)))
 
 
 try:
