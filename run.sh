@@ -134,6 +134,8 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = lab ]; then
 	. /w/lab.sh
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = labpcm ]; then
 	LAB_OPTS=esaudio=off; . /w/lab.sh  # lab with media.opts esaudio=off (patch 0073 A/B)
+elif [ -n "$booted" ] && [ "${MODE:-smoke}" = labes ]; then
+	LAB_OPTS=esaudio=on; . /w/lab.sh  # lab with media.opts esaudio=on (webOS 4: AAC to LG's decoder)
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = esdbg ]; then
 	# patch 0073 debug: media tests only (avsync, p60, vp9), then the launcher's state
 	LAB_QUICK=1; LAB_TESTS="avsync:120 p60:110 vp9:110"; . /w/lab.sh

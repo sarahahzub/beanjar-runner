@@ -111,9 +111,9 @@ gsh "for p in \$(pgrep -f 'applications/$ID/bin/run'); do echo pid \$p; grep -E 
 res lab_launcher_state "$(grep -E '^(pid|State|task)' "$B/launcher-state.txt" | tr '\n' '|' | cut -c1-700)"
 gsh "tail -n 300 $T/media.log | grep -a -v 'ndl callback type=0 ' | cut -c1-400" > "$B/media-full.txt"
 # compressed audio (patch 0073): the launcher's startup lines and every audio cfg / load / volume / audio feed line
-gsh "head -n 40 $T/media.log | cut -c1-300; echo ====; grep -a -E 'audio cfg|compressed audio|buffered player|setVolume|smp audio feed|BUFFERSTREAM\\)' $T/media.log | cut -c1-900 | tail -n 60" > "$B/media-esaudio.txt"
+gsh "head -n 40 $T/media.log | cut -c1-300; echo ====; grep -a -E 'audio cfg|compressed audio|buffered player|setVolume|audio feed [0-9]|BUFFERSTREAM\\)|direct player \\((ACB|window)\\): load|direct player: (load =|error)' $T/media.log | cut -c1-900 | tail -n 60" > "$B/media-esaudio.txt"
 res lab_esaudio_setup "$(grep -a -E 'compressed audio|buffered player' "$B/media-esaudio.txt" | head -n 2 | sed 's/^ *[0-9.]* //' | tr '\n' '|')"
-res lab_esaudio_counts "cfg=$(grep -a -c 'audio cfg:' "$B/media-esaudio.txt") aac_loads=$(grep -a -c '"audio":"AAC"' "$B/media-esaudio.txt") opus_loads=$(grep -a -c '"audio":"OPUS"' "$B/media-esaudio.txt") setvol=$(grep -a -c 'setVolume' "$B/media-esaudio.txt") afeed_ok=$(grep -a 'smp audio feed' "$B/media-esaudio.txt" | grep -a -c '"Ok"') afeed_bad=$(grep -a 'smp audio feed' "$B/media-esaudio.txt" | grep -a -v -c '"Ok"')"
+res lab_esaudio_counts "cfg=$(grep -a -c 'audio cfg:' "$B/media-esaudio.txt") aac_loads=$(grep -a -c '"audio":"AAC"' "$B/media-esaudio.txt") opus_loads=$(grep -a -c '"audio":"OPUS"' "$B/media-esaudio.txt") setvol=$(grep -a -c 'setVolume' "$B/media-esaudio.txt") afeed_ok=$(grep -a 'audio feed [0-9]' "$B/media-esaudio.txt" | grep -a -c '"Ok"') afeed_bad=$(grep -a 'audio feed [0-9]' "$B/media-esaudio.txt" | grep -a -v -c '"Ok"') direct_err=$(grep -a -c 'direct player: error' "$B/media-esaudio.txt")"
 gsh "grep -a -i -E 'cn-ndl|software|hardware|media' $T/browser.log | cut -c1-200 | tail -n 40" > "$B/media-browser.txt"
 
 # 4. screen saver
