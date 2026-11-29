@@ -138,6 +138,8 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = gpuguard ]; then
 	. /w/gpuguard.sh
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = session ]; then
 	. /w/sess.sh
+elif [ -n "$booted" ] && [ "${MODE:-smoke}" = gamepad ]; then
+	. /w/gp.sh
 elif [ -n "$booted" ]; then
 	step smoke
 	(timeout 2400 beanjar vnc start tv1 >"$OUT/logs/vnc.log" 2>&1 &); sleep 15; res vnc_running "$(pgrep -c beanjar-vnc)"
