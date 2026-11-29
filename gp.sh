@@ -23,6 +23,9 @@ res uinput "$(gsh 'ls -l /dev/uinput 2>&1' | tail -1)"
 sleep 5
 res vpad "$(head -2 "$B/vpad.txt" | tr '\n' ' ')"
 gsh "cat /proc/bus/input/devices | grep -E '^(N|H|I):'" > "$B/devices.txt"
+# patch 0072 on 4.4.3 found no pad: the pad's full entry (KEY bitmap word size), node permissions, uname
+gsh "grep -B1 -A9 'CN Test Pad' /proc/bus/input/devices; ls -l /dev/input/js* /dev/input/by-id 2>&1; uname -m; uname -r" > "$B/pad-entry.txt"
+res pad_entry "$(tr '\n' '|' < "$B/pad-entry.txt" | cut -c1-900)"
 res input_devices "$(grep -E '^N:' "$B/devices.txt" | sed 's/N: Name=//' | tr '\n' '|' | cut -c1-500)"
 
 gsh "echo --remote-debugging-port=9222 > $T/browser.flags 2>/dev/null; true"
