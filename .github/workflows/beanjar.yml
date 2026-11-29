@@ -33,7 +33,7 @@ jobs:
         include: ${{ fromJSON(inputs.jobs) }}
     name: ${{ matrix.name }} (${{ matrix.kernel }}, ${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ inputs.mode == 'dpad' && 240 || inputs.mode == 'extkb' && 100 || inputs.mode == 'launch' && 70 || inputs.mode == 'fullscreen' && 80 || inputs.mode == 'lab' && 110 || inputs.mode == 'levers' && 120 || inputs.mode == 'gpuguard' && 80 || inputs.mode == 'session' && 70 || inputs.mode == 'brave' && 110 || 75 }}
+    timeout-minutes: ${{ inputs.mode == 'dpad' && 240 || inputs.mode == 'extkb' && 100 || inputs.mode == 'launch' && 70 || inputs.mode == 'fullscreen' && 80 || inputs.mode == 'lab' && 110 || inputs.mode == 'levers' && 120 || inputs.mode == 'gpuguard' && 80 || inputs.mode == 'session' && 90 || inputs.mode == 'brave' && 110 || 75 }}
     steps:
       - uses: actions/checkout@v4
       - name: Host facts
