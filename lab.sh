@@ -70,6 +70,7 @@ res version "$(gsh "grep -o '\"version\": *\"[^\"]*\"' $APPDIR/appinfo.json" | t
 step lab-warmup  # the app makes $T itself, owned by its own user
 gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\"}'" > "$B/warmup-launch.txt"; sleep 50
 
+if [ -z "${LAB_QUICK:-}" ]; then  # esdbg mode: media tests only
 # 1. fonts, TV's fontconfig
 step lab-fonts-stock
 start_lab stock
@@ -90,12 +91,13 @@ if [ -s /tmp/pr22-fonts.conf ]; then
 else
 	res lab_pr22 "fonts.conf download failed"
 fi
+fi  # LAB_QUICK
 
 # 3. media tests (stock fonts again)
 step lab-media
 start_lab media
 # timeouts for the slow emulator: a test plays its clip for 6-30 s after a start that took up to 25 s there
-for tst in codecs:40 avsync:120 p60:110 vp9:110 mse:120 iframe:120 youtube:60 two:110 audio_aac:80 audio_opus:80 fullscreen:45; do
+for tst in ${LAB_TESTS:-codecs:40 avsync:120 p60:110 vp9:110 mse:120 iframe:120 youtube:60 two:110 audio_aac:80 audio_opus:80 fullscreen:45}; do
 	n=${tst%%:*}; to=${tst##*:}
 	( sleep 8; shot lab-$n >/dev/null ) &
 	timeout $((to + 20)) python3 /w/lab.py run $n $to > "$B/media-$n.json" 2>&1
@@ -103,6 +105,11 @@ for tst in codecs:40 avsync:120 p60:110 vp9:110 mse:120 iframe:120 youtube:60 tw
 	res lab_$n "$(cut -c1-700 "$B/media-$n.json")"
 done
 gsh "grep -a -E 'open|player|smp|direct|ndl|nohw|close|audio' $T/media.log | cut -c1-200 | tail -n 80" > "$B/media-log.txt"
+# the launcher after the media tests: alive? where is each thread waiting? (patch 0073: its log stopped after an
+# audio cfg on webOS 5/6/10.3.2)
+gsh "for p in \$(pgrep -f 'applications/$ID/bin/run'); do echo pid \$p; grep -E '^(State|Threads|VmRSS)' /proc/\$p/status; for t in /proc/\$p/task/*; do echo \"task \${t##*/} \$(cut -d' ' -f3 \$t/stat) wchan=\$(cat \$t/wchan)\"; head -n 14 \$t/stack 2>/dev/null; cat \$t/syscall 2>/dev/null; done; done; echo ====; grep -a -i -E 'segfault|signal|core|bin/run|cnrun' /var/log/messages | tail -n 25" > "$B/launcher-state.txt" 2>&1
+res lab_launcher_state "$(grep -E '^(pid|State|task)' "$B/launcher-state.txt" | tr '\n' '|' | cut -c1-700)"
+gsh "tail -n 300 $T/media.log | grep -a -v 'ndl callback type=0 ' | cut -c1-400" > "$B/media-full.txt"
 # compressed audio (patch 0073): the launcher's startup lines and every audio cfg / load / volume / audio feed line
 gsh "head -n 40 $T/media.log | cut -c1-300; echo ====; grep -a -E 'audio cfg|compressed audio|buffered player|setVolume|smp audio feed|BUFFERSTREAM\\)' $T/media.log | cut -c1-900 | tail -n 60" > "$B/media-esaudio.txt"
 res lab_esaudio_setup "$(grep -a -E 'compressed audio|buffered player' "$B/media-esaudio.txt" | head -n 2 | sed 's/^ *[0-9.]* //' | tr '\n' '|')"
@@ -110,6 +117,7 @@ res lab_esaudio_counts "cfg=$(grep -a -c 'audio cfg:' "$B/media-esaudio.txt") aa
 gsh "grep -a -i -E 'cn-ndl|software|hardware|media' $T/browser.log | cut -c1-200 | tail -n 40" > "$B/media-browser.txt"
 
 # 4. screen saver
+if [ -z "${LAB_QUICK:-}" ]; then
 step lab-screensaver
 ssmon() { # $1 tag, $2 seconds: every 20 s the power state, foreground app and the video's time
 	local t=$(date +%s)
@@ -141,6 +149,7 @@ res ss_launcher "$(grep -a 'screensaver' "$B/ss-playing-launcher.txt" | sed 's/.
 res ss_playstate "$(tail -1 "$B/ss-playing-launcher.txt")"
 res ss_messages_playing "$(grep -a -c '' "$B/ss-playing-messages.txt") lines: $(tail -n 3 "$B/ss-playing-messages.txt" | sed -E 's/^.*\{\} //' | cut -c1-160 | tr '\n' '|')"
 res ss_messages_paused "$(grep -a -c '' "$B/ss-paused-messages.txt") lines: $(tail -n 3 "$B/ss-paused-messages.txt" | sed -E 's/^.*\{\} //' | cut -c1-160 | tr '\n' '|')"
+fi  # LAB_QUICK
 
 pkill -f 'ssh .*-L 9222' 2>/dev/null
 stop_app
