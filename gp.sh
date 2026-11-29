@@ -46,7 +46,16 @@ gsh "pkill vpad" >/dev/null; sleep 10
 timeout 60 python3 /w/cdp.py eval "JSON.stringify({events:__gp,now:[...navigator.getGamepads()].filter(Boolean).map(g=>g.id)})" > "$B/hotplug.txt" 2>&1
 res hotplug "$(cut -c1-500 "$B/hotplug.txt")"
 gsh "grep -a -i -E 'gamepad|udev|joystick' $T/browser.log | tail -n 10" > "$B/browser-gamepad.txt"
-res cn_gamepad_log "$(gsh "grep -a 'cn-gamepad:' $T/browser.log | cut -c1-160 | tail -n 8" | tr '\n' '|' | cut -c1-900)"
+# two pads at once: a second vpad; the page should list both, each with its own index
+(gsh "/tmp/vpad 'CN Second Pad' 60" > "$B/vpad3.txt" 2>&1 &); sleep 12
+timeout 60 python3 /w/cdp.py eval "JSON.stringify([...navigator.getGamepads()].filter(Boolean).map(g=>({i:g.index,id:g.id.slice(0,24),map:g.mapping,b:g.buttons.length,a:g.axes.length})))" > "$B/two-pads.txt" 2>&1
+res two_pads "$(cut -c1-400 "$B/two-pads.txt")"
+# values while A is held (vpad: A down 0.5 s every 2 s, left stick to 30000 of 32767 meanwhile): standard mapping
+# button 0, and axis 0 after joydev's correction: (30000 - 128) * (2^29 / 32511) >> 14 = 30107 -> 0.9188
+timeout 60 python3 /w/cdp.py eval "new Promise(r=>{let best=null;const t0=Date.now();const iv=setInterval(()=>{for(const g of navigator.getGamepads()){if(g&&g.id.startsWith('CN Test Pad')&&g.buttons[0].pressed){best={b0:g.buttons[0].value,ax0:+g.axes[0].toFixed(4),others:g.buttons.filter((b,i)=>i&&b.pressed).length};}}if(best||Date.now()-t0>6000){clearInterval(iv);r(JSON.stringify(best))}},50)})" > "$B/held.txt" 2>&1
+res held_values "$(cut -c1-200 "$B/held.txt")"
+gsh "pkill -f 'vpad .CN Second Pad'" >/dev/null 2>&1
+res cn_gamepad_log "$(gsh "grep -a 'cn-gamepad:' $T/browser.log | sed 's/^.*cn-gamepad:/cn-gamepad:/' | cut -c1-160 | tail -n 10" | tr '\n' '|' | cut -c1-1200)"
 res browser_log "$(tr '\n' '|' < "$B/browser-gamepad.txt" | cut -c1-500)"
 pkill -f 'ssh .*-L 9222' 2>/dev/null
 gsh "luna-send -n 1 $LS/closeByAppId '{\"id\":\"$ID\"}'; rm -f $T/browser.flags; pkill vpad" >/dev/null
