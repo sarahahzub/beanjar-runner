@@ -10,7 +10,7 @@ ID=$(ar p /w/brave.ipk data.tar.gz | tar tzf - | sed -n 's#^\(\./\)\{0,1\}usr/pa
 T=/tmp/$ID
 B=$OUT/logs/issues; mkdir -p "$B"
 LAB=${LAB_URL:-https://zora.tail662e72.ts.net/webapp/cnlab/}
-XLIVE=https://raw.githack.com/sarahahzub/beanjar-runner/fullscreen39/lab/live.html
+XLIVE=https://raw.githack.com/sarahahzub/beanjar-runner/429a8c698651ab30e4ff04f795819b5d2e84373e/lab/live.html  # a commit, not the branch: githack caches branch files
 # a 300 s HLS playlist without EXT-X-ENDLIST (hls.js plays it as live, Infinity duration), started 70 segments before
 # its end; made on Oracle with ffmpeg from avsync.mp4 (the Akamai test stream failed to load in Beanjar)
 LIVE_SRC=${LAB}hls/live.m3u8
