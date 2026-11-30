@@ -11,7 +11,9 @@ T=/tmp/$ID
 B=$OUT/logs/issues; mkdir -p "$B"
 LAB=${LAB_URL:-https://zora.tail662e72.ts.net/webapp/cnlab/}
 XLIVE=https://raw.githack.com/sarahahzub/beanjar-runner/fullscreen39/lab/live.html
-LIVE_SRC=https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8
+# a 300 s HLS playlist without EXT-X-ENDLIST (hls.js plays it as live, Infinity duration), started 70 segments before
+# its end; made on Oracle with ffmpeg from avsync.mp4 (the Akamai test stream failed to load in Beanjar)
+LIVE_SRC=${LAB}hls/live.m3u8
 fwd() { pkill -f 'ssh .*-L 9222' 2>/dev/null; sleep 1
 	(${SSH_ROOT/ssh /ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -N -L 9222:127.0.0.1:9222 } > "$B/fwd.log" 2>&1 &); sleep 4; }
 cdp_up() { local t=$(date +%s); while [ $(( $(date +%s) - t )) -lt $1 ]; do
@@ -70,15 +72,15 @@ case_run mp4 "(async()=>{const $VID await v.play().catch(e=>0);const t0=v.curren
 case_run mp4_muted "(async()=>{const $VID v.muted=true;await v.play().catch(e=>0);const t0=v.currentTime;$WAIT15 return {t:+(v.currentTime-t0).toFixed(1),muted:v.muted}})()"
 case_run mp4_muted_webaudio "(async()=>{const $VID v.muted=true;await v.play().catch(e=>0);const ac=new AudioContext();const o=ac.createOscillator();const g=ac.createGain();g.gain.value=0.05;o.connect(g).connect(ac.destination);o.start();await ac.resume();const t0=v.currentTime;$WAIT15 return {t:+(v.currentTime-t0).toFixed(1),ac:ac.state}})()"
 case_run mp4_with_ad "(async()=>{const $VID await v.play().catch(e=>0);const ad=document.createElement('video');ad.src='avsync.mp4';ad.muted=true;ad.style.width='320px';document.body.appendChild(ad);await ad.play().catch(e=>0);await new Promise(r=>setTimeout(r,5000));ad.pause();ad.remove();const t0=v.currentTime;await new Promise(r=>setTimeout(r,10000));return {t:+(v.currentTime-t0).toFixed(1)}})()"
-case_run live_iframe_same "(async()=>{const f=document.createElement('iframe');f.src='live.html?muted=0&src='+encodeURIComponent('$LIVE_SRC');f.allow='autoplay; fullscreen';f.style.cssText='width:960px;height:540px';document.body.prepend(f);$WAIT15 const L=f.contentWindow.LIVE;const fv=f.contentDocument.querySelector('video');return {state:L&&L.state,err:L&&L.err,t:fv&&+fv.currentTime.toFixed(1),muted:fv&&fv.muted}})()"
-case_run live_iframe_cross "(async()=>{const f=document.createElement('iframe');f.src='$XLIVE?muted=0&src='+encodeURIComponent('$LIVE_SRC');f.allow='autoplay; fullscreen';f.style.cssText='width:960px;height:540px';document.body.prepend(f);$WAIT15 return {iframe:f.src.slice(0,60)}})()"
+case_run live_iframe_same "(async()=>{const f=document.createElement('iframe');f.src='live.html?muted=0&sync=70&src='+encodeURIComponent('$LIVE_SRC');f.allow='autoplay; fullscreen';f.style.cssText='width:960px;height:540px';document.body.prepend(f);$WAIT15 const L=f.contentWindow.LIVE;const fv=f.contentDocument.querySelector('video');return {state:L&&L.state,err:L&&L.err,t:fv&&+fv.currentTime.toFixed(1),muted:fv&&fv.muted}})()"
+case_run live_iframe_cross "(async()=>{const f=document.createElement('iframe');f.src='$XLIVE?muted=0&sync=70&src='+encodeURIComponent('$LIVE_SRC');f.allow='autoplay; fullscreen';f.style.cssText='width:960px;height:540px';document.body.prepend(f);$WAIT15 return {iframe:f.src.slice(0,60)}})()"
 res ps_media_log "$(gsh "grep -a -E 'open codec|screensaver' $T/media.log | cut -c1-120 | tail -n 14" | tr '\n' '|' | cut -c1-1400)"
 
 # ---- #45 the screen saver itself: live in a cross-origin iframe, 4.5 min, no key presses ----
 step issues-screensaver
 kill $SSLOOP 2>/dev/null
 timeout 60 python3 /w/iss.py nav "$LAB" >/dev/null 2>&1; sleep 2
-J "(()=>{const f=document.createElement('iframe');f.src='$XLIVE?muted=0&src='+encodeURIComponent('$LIVE_SRC');f.allow='autoplay; fullscreen';f.style.cssText='width:1280px;height:720px';document.body.prepend(f);return 'started'})()" >/dev/null
+J "(()=>{const f=document.createElement('iframe');f.src='$XLIVE?muted=0&sync=70&src='+encodeURIComponent('$LIVE_SRC');f.allow='autoplay; fullscreen';f.style.cssText='width:1280px;height:720px';document.body.prepend(f);return 'started'})()" >/dev/null
 t=$(date +%s)
 while [ $(( $(date +%s) - t )) -lt 270 ]; do
 	echo "t=$(( $(date +%s) - t )) power=$(power) playstate=$(playstate) fg=$(fg | tail -1)" >> "$B/ss-live.txt"

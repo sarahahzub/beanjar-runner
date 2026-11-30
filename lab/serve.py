@@ -19,6 +19,7 @@ class H(http.server.SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Access-Control-Allow-Origin", "*")  # live.html from another origin (issues mode) loads HLS here
         self.send_header("Accept-Ranges", "bytes")
         super().end_headers()
 
