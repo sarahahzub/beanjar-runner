@@ -154,6 +154,8 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = session ]; then
 	. /w/sess.sh
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = gamepad ]; then
 	. /w/gp.sh
+elif [ -n "$booted" ] && [ "${MODE:-smoke}" = issues ]; then
+	. /w/iss.sh  # WebOS-Chromium #44 downloads, #45 screen saver during video
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = prefdbg ]; then
 	. /w/prefdbg.sh
 elif [ -n "$booted" ]; then
