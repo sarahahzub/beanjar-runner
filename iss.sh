@@ -58,6 +58,21 @@ J "(()=>{const i=document.createElement('input');i.type='file';document.body.app
 shot issues-filechooser >/dev/null
 res filechooser_log "$(gsh "grep -a -i -E 'select_file|selectfile|file dialog|portal|gtk|kde|chooser' $T/browser.log | cut -c1-200 | tail -n 6" | tr '\n' '|' | cut -c1-800)"
 
+# "Ask where to save each file" (download.prompt_for_download) on: Chrome asks the system's file dialog, which
+# webOS doesn't have (xdg-desktop-portal over D-Bus). Does the download then fail without a word?
+step issues-downloads-prompt
+gsh "luna-send -n 1 $LS/closeByAppId '{\"id\":\"$ID\"}'" >/dev/null; sleep 10
+P="$H/profile/Default/Preferences"
+gsh "grep -q '\"prompt_for_download\"' $P && sed -i 's/\"prompt_for_download\":false/\"prompt_for_download\":true/' $P || { grep -q '\"download\":{' $P && sed -i 's/\"download\":{/\"download\":{\"prompt_for_download\":true,/' $P || sed -i '1s/^{/{\"download\":{\"prompt_for_download\":true},/' $P; }; grep -o '\"download\":{[^}]*}' $P" > "$B/dl-prompt-pref.txt" 2>&1
+res dl_prompt_pref "$(tr '\n' '|' < "$B/dl-prompt-pref.txt" | cut -c1-300)"
+gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\",\"params\":{\"target\":\"$LAB\"}}'" >/dev/null; sleep 20; fwd; cdp_up 150
+J "(()=>{const a=document.createElement('a');a.href='dl.bin';a.download='cn-dl-prompt.bin';document.body.appendChild(a);a.click();return 'clicked'})()" > /dev/null
+sleep 15; shot issues-download-prompt >/dev/null
+res dl_prompt_result "$(gsh "find $H $T -maxdepth 3 -name 'cn-dl-prompt*' 2>/dev/null; ls $H/Downloads 2>&1" | tr '\n' '|' | cut -c1-400)"
+res dl_prompt_log "$(gsh "grep -a -i -E 'portal|select_file|selectfile|dbus|download' $T/browser.log | cut -c1-200 | tail -n 6" | tr '\n' '|' | cut -c1-900)"
+gsh "sed -i 's/\"prompt_for_download\":true/\"prompt_for_download\":false/' $P" >/dev/null
+[ -n "${ISS_DL_ONLY:-}" ] && { pkill -f 'ssh .*-L 9222' 2>/dev/null; kill $SSLOOP 2>/dev/null; gsh "luna-send -n 1 $LS/closeByAppId '{\"id\":\"$ID\"}'; rm -f $T/browser.flags $T/media.opts" >/dev/null; res issues_result done; return 0; }
+
 # ---- #45 what the screen saver guard sees ----
 step issues-playstate
 case_run() { # $1 name, $2 JS that starts playback and resolves after ~15 s with a status object
