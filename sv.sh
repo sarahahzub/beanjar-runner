@@ -88,18 +88,28 @@ sleep 5
 res pickers_alive "$(alive "$P1")"
 
 step saveas-savepage
+# Ctrl+S three ways: QEMU's keyboard (QMP send-key, a USB keyboard to the guest like Beanjar's VNC keyboard), then
+# vkbd (uinput). DevTools key events can't reach Chrome's shortcuts on Linux (no native event). A key logger on
+# the page shows which keys arrive there.
 timeout 60 python3 /w/iss.py nav "$LAB" >/dev/null 2>&1; sleep 3
-timeout 60 python3 /w/sv.py savepage cnlab >/dev/null 2>&1   # brings the lab tab to the front (its keys go nowhere)
+timeout 60 python3 /w/sv.py savepage cnlab >/dev/null 2>&1   # brings the lab tab to the front
+J "(()=>{window.KEYS=[];addEventListener('keydown',e=>KEYS.push((e.ctrlKey?'C-':'')+e.key),true);return 'logging'})()" >/dev/null
 res savepage_front "$(fg | tail -1)"
+res qemu_usb "$(qmp '{"execute":"human-monitor-command","arguments":{"command-line":"info usb"}}' 2>&1 | tr '\n' ' ' | cut -c1-300)"
+qkey() { qmp "{\"execute\":\"send-key\",\"arguments\":{\"keys\":[{\"type\":\"qcode\",\"data\":\"ctrl\"},{\"type\":\"qcode\",\"data\":\"$1\"}],\"hold-time\":150}}" 2>&1 | tail -1 | cut -c1-120; }
 TABS0=$(curl -s -m 5 http://127.0.0.1:9222/json/list | grep -c '"type": "page"')
-res savepage_key_1 "$(gsh "/tmp/vkbd ctrl+s 4" | tr '\n' ' ')"
+res savepage_qmp_1 "$(qkey s)"
 sleep 20
 res savepage_1 "$(ls_dl)"
-res savepage_key_2 "$(gsh "/tmp/vkbd ctrl+s 4" | tr '\n' ' ')"
+res savepage_keys_1 "$(J "JSON.stringify(window.KEYS)")"
+res savepage_qmp_2 "$(qkey s)"
 sleep 20
 res savepage_2 "$(ls_dl)"
-# did the keyboard reach Chrome's shortcuts at all? Ctrl+T opens a tab (closed again here)
-res shortcut_probe "$(gsh "/tmp/vkbd ctrl+t 4" | tail -1); pages $TABS0 -> $(curl -s -m 5 http://127.0.0.1:9222/json/list | grep -c '"type": "page"')"
+res shortcut_probe_qmp "$(qkey t); pages $TABS0 -> $(curl -s -m 5 http://127.0.0.1:9222/json/list | grep -c '"type": "page"')"
+res savepage_vkbd "$(gsh "/tmp/vkbd ctrl+s 4" | tr '\n' ' ')"
+sleep 20
+res savepage_3 "$(ls_dl)"
+res savepage_keys_all "$(J "JSON.stringify(window.KEYS)")"
 for t in $(curl -s -m 5 http://127.0.0.1:9222/json/list | python3 -c 'import json,sys;[print(t["id"]) for t in json.load(sys.stdin) if t.get("type")=="page" and "newtab" in t.get("url","")]' 2>/dev/null); do curl -s -m 5 "http://127.0.0.1:9222/json/close/$t" >/dev/null; done
 res savepage_alive "$(alive "$P1")"
 shot saveas-after-savepage >/dev/null
