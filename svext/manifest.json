@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "Save test",
+  "version": "1.0",
+  "description": "Test extension for the beanjar saveas mode: starts downloads (also with saveAs) and reads their state.",
+  "permissions": ["downloads"]
+}

@@ -20,4 +20,6 @@ ffmpeg -v error -y -f lavfi -i "testsrc2=s=1280x720:r=30:d=15" -f lavfi -t 15 -i
 ffmpeg -v error -y -i avsync.mp4 -c copy -movflags frag_keyframe+empty_moov+default_base_moof mse.mp4
 ffmpeg -v error -y -f lavfi -t 10 -i "$BEEP" -c:a aac -b:a 128k -ac 2 tone.m4a
 ffmpeg -v error -y -f lavfi -t 10 -i "$BEEP" -c:a libopus -b:a 96k -ac 2 tone.webm
-ls -l *.mp4 *.webm *.m4a
+# download tests (iss.sh, sv.sh): random bytes, 300 kB twice and 5 MB (more than the 2.5 MB sv.sh leaves free)
+head -c 300000 /dev/urandom > dl.bin; head -c 300000 /dev/urandom > dl2.bin; head -c 5000000 /dev/urandom > dl5m.bin
+ls -l *.mp4 *.webm *.m4a *.bin
