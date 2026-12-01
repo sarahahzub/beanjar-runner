@@ -4,10 +4,13 @@
 #   saveas    chrome.downloads.download({saveAs:true}) from a test extension, Chrome's "Save link as" path (also
 #             Save image as, a PDF's download button): lands in Downloads; the same name again gets " (1)"
 #   pickers   a site's showSaveFilePicker() rejects with AbortError, <input type=file> does nothing, no crash
-#   savepage  Ctrl+S on the lab page ("Save page as"): <title>.html and its _files folder in Downloads; again " (1)"
+#   savepage  Ctrl+S on the lab page ("Save page as") from a virtual USB keyboard (vkbd/, uinput): <title>.html
+#             and its _files folder in Downloads; again " (1)". DevTools key events never reach Chrome's shortcuts
 #   ro        Downloads not writable: where the download goes, or the error it ends with
 #   full      the disk full: the download fails with FILE_NO_SPACE; after freeing space, Resume completes it
-#   pref      "Ask where to save each file" on: a link download (twice: " (1)") and an extension download
+#   pref      "Ask where to save each file" on: a link download and two extension downloads of one name (" (1)").
+#             (A second link download from the same page waits for Chrome's "download multiple files" permission.)
+#   stray     no file the tests made lands outside Downloads
 # Builds before 1.1.22 cancel saveas, savepage, the resume after full, and pref without a word.
 LS=luna://com.webos.applicationManager
 ID=$(ar p /w/brave.ipk data.tar.gz | tar tzf - | sed -n 's#^\(\./\)\{0,1\}usr/palm/applications/\([^/]*\)/appinfo.json$#\2#p' | head -1)
@@ -55,6 +58,7 @@ P=$(gsh "find $H -maxdepth 4 -path '*profile/Default/Preferences' 2>/dev/null | 
 res tvtools_path "${TVT:-not found}"; res home "$H"; res prefs "${P:-none}"
 close
 tar -C /w/svext -cf - . | gsh_in "exec cat > /tmp/svext.tar" >/dev/null
+gsh_in "cat > /tmp/vkbd && chmod 755 /tmp/vkbd" < /w/vkbd/vkbd >/dev/null
 gsh "rm -rf $EXTDIR && mkdir -p $EXTDIR && tar -xf /tmp/svext.tar -C $EXTDIR && chmod -R a+rX /media/developer/temp && ls $EXTDIR" > "$B/extdir.txt"
 gsh "printf '%s\n' --remote-debugging-port=9222 '--load-extension=$TVT,$EXTDIR' > $T/browser.flags; : > $T/media.opts; chmod 644 $T/browser.flags $T/media.opts; chown \$(stat -c %u $T) $T/browser.flags $T/media.opts; cat $T/browser.flags" > "$B/flags.txt"
 res flags "$(tr '\n' ' ' < "$B/flags.txt")"
@@ -85,14 +89,19 @@ res pickers_alive "$(alive "$P1")"
 
 step saveas-savepage
 timeout 60 python3 /w/iss.py nav "$LAB" >/dev/null 2>&1; sleep 3
-res savepage_key_1 "$(timeout 60 python3 /w/sv.py savepage cnlab 2>&1 | tail -1 | cut -c1-200)"
+timeout 60 python3 /w/sv.py savepage cnlab >/dev/null 2>&1   # brings the lab tab to the front (its keys go nowhere)
+res savepage_front "$(fg | tail -1)"
+TABS0=$(curl -s -m 5 http://127.0.0.1:9222/json/list | grep -c '"type": "page"')
+res savepage_key_1 "$(gsh "/tmp/vkbd ctrl+s 4" | tr '\n' ' ')"
 sleep 20
 res savepage_1 "$(ls_dl)"
-res savepage_key_2 "$(timeout 60 python3 /w/sv.py savepage cnlab 2>&1 | tail -1 | cut -c1-200)"
+res savepage_key_2 "$(gsh "/tmp/vkbd ctrl+s 4" | tr '\n' ' ')"
 sleep 20
 res savepage_2 "$(ls_dl)"
-# do shortcuts sent through DevTools reach the browser at all? (tells "Save page failed" from "never asked")
-res shortcut_probe "$(timeout 60 python3 /w/sv.py newtab cnlab 2>&1 | tail -1 | cut -c1-250)"
+# did the keyboard reach Chrome's shortcuts at all? Ctrl+T opens a tab (closed again here)
+res shortcut_probe "$(gsh "/tmp/vkbd ctrl+t 4" | tail -1); pages $TABS0 -> $(curl -s -m 5 http://127.0.0.1:9222/json/list | grep -c '"type": "page"')"
+for t in $(curl -s -m 5 http://127.0.0.1:9222/json/list | python3 -c 'import json,sys;[print(t["id"]) for t in json.load(sys.stdin) if t.get("type")=="page" and "newtab" in t.get("url","")]' 2>/dev/null); do curl -s -m 5 "http://127.0.0.1:9222/json/close/$t" >/dev/null; done
+res savepage_alive "$(alive "$P1")"
 shot saveas-after-savepage >/dev/null
 
 step saveas-readonly
@@ -133,15 +142,15 @@ launch 2
 P2=$(cpid); res chrome_pid_2 "$P2"
 J "(()=>{const a=document.createElement('a');a.href='dl.bin';a.download='cn-pref.bin';document.body.appendChild(a);a.click();return 'clicked'})()" >/dev/null
 sleep 12
-J "(()=>{const a=document.createElement('a');a.href='dl.bin';a.download='cn-pref.bin';document.body.appendChild(a);a.click();return 'clicked'})()" >/dev/null
-sleep 12
-res pref_links "$(gsh "cd '$DL' && for f in cn-pref*; do echo \"\$f \$(stat -c %s \"\$f\")\"; done" | tr '\n' '|')"
-res pref_ext "$(X "dl('${LAB}dl.bin','cn-pref-ext.bin',false)")"
+res pref_link "$(gsh "stat -c %s '$DL/cn-pref.bin' 2>&1" | tail -1)"
+res pref_ext_1 "$(X "dl('${LAB}dl.bin','cn-pref-ext.bin',false)")"
+res pref_ext_2 "$(X "dl('${LAB}dl.bin','cn-pref-ext.bin',false)")"
 res pref_alive "$(alive "$P2")"
 res downloads_all "$(X "find({}).then(a=>a.map(d=>[d.file.split('/').pop(),d.state,d.error].join(' ')))" | cut -c1-900)"
 res log_2 "$(gsh "grep -a 'cn-dl:' $T/browser.log | cut -c1-160 | tail -n 8" | tr '\n' '|' | cut -c1-900)"
 res crash_2 "$(gsh "grep -a -c -E 'Received signal|Check failed|FATAL|fatal signal' $T/browser.log $T/media.log" | tr '\n' ' ')"
 res dl_after "$(ls_dl)"
+res stray "$(gsh "cd '$H' && ls -1p | grep -v / | grep -v -x -E 'mem.json|lastlog.*|.*\\.txt|.*\\.json|.*\\.log'" | tr '\n' ' ' | cut -c1-300)"
 shot saveas-end >/dev/null
 
 kill $SSLOOP 2>/dev/null
