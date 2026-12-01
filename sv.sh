@@ -62,7 +62,11 @@ gsh "rm -rf $EXTDIR && mkdir -p $EXTDIR && tar -xf /tmp/svext.tar -C $EXTDIR && 
 gsh "printf '%s\n' --remote-debugging-port=9222 '--load-extension=$TVT,$EXTDIR' > $T/browser.flags; : > $T/media.opts; chmod 644 $T/browser.flags $T/media.opts; chown \$(stat -c %u $T) $T/browser.flags $T/media.opts; cat $T/browser.flags" > "$B/flags.txt"
 res flags "$(tr '\n' ' ' < "$B/flags.txt")"
 # LG's first-use overlay starts about 5 min after a fresh firmware boots and takes the front: let it pass first
-while [ "$(gsh "cut -d. -f1 /proc/uptime" | tail -1 | tr -dc 0-9)" -lt 380 ] 2>/dev/null; do sleep 10; done
+# (not on webOS 7: its SSH stopped answering during this wait in all three runs on 2026-12-01)
+case "$(gsh 'head -1 /etc/starfish-release' | tail -1)" in
+	*" 7."*) res firstuse_wait skipped ;;
+	*) while [ "$(gsh "cut -d. -f1 /proc/uptime" | tail -1 | tr -dc 0-9)" -lt 380 ] 2>/dev/null; do sleep 10; done ;;
+esac
 launch 1
 ( while sleep 45; do timeout 40 beanjar screensaver stop tv1 >/dev/null 2>&1; done ) & SSLOOP=$!
 P1=$(cpid); res chrome_pid_1 "$P1"
