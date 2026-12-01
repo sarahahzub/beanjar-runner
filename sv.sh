@@ -4,8 +4,8 @@
 #   saveas    chrome.downloads.download({saveAs:true}) from a test extension, Chrome's "Save link as" path (also
 #             Save image as, a PDF's download button): lands in Downloads; the same name again gets " (1)"
 #   pickers   a site's showSaveFilePicker() rejects with AbortError, <input type=file> does nothing, no crash
-#   savepage  Ctrl+S on the lab page ("Save page as") from a virtual USB keyboard (vkbd/, uinput): <title>.html
-#             and its _files folder in Downloads; again " (1)". DevTools key events never reach Chrome's shortcuts
+#   savepage  Ctrl+S on the lab page ("Save page as") from QEMU's USB keyboard: <title>.html and its _files folder
+#             in Downloads; again " (1)"
 #   ro        Downloads not writable: where the download goes, or the error it ends with
 #   full      the disk full: the download fails with FILE_NO_SPACE; after freeing space, Resume completes it
 #   pref      "Ask where to save each file" on: a link download and two extension downloads of one name (" (1)").
@@ -58,7 +58,6 @@ P=$(gsh "find $H -maxdepth 4 -path '*profile/Default/Preferences' 2>/dev/null | 
 res tvtools_path "${TVT:-not found}"; res home "$H"; res prefs "${P:-none}"
 close
 tar -C /w/svext -cf - . | gsh_in "exec cat > /tmp/svext.tar" >/dev/null
-gsh_in "cat > /tmp/vkbd && chmod 755 /tmp/vkbd" < /w/vkbd/vkbd >/dev/null
 gsh "rm -rf $EXTDIR && mkdir -p $EXTDIR && tar -xf /tmp/svext.tar -C $EXTDIR && chmod -R a+rX /media/developer/temp && ls $EXTDIR" > "$B/extdir.txt"
 gsh "printf '%s\n' --remote-debugging-port=9222 '--load-extension=$TVT,$EXTDIR' > $T/browser.flags; : > $T/media.opts; chmod 644 $T/browser.flags $T/media.opts; chown \$(stat -c %u $T) $T/browser.flags $T/media.opts; cat $T/browser.flags" > "$B/flags.txt"
 res flags "$(tr '\n' ' ' < "$B/flags.txt")"
@@ -88,29 +87,26 @@ sleep 5
 res pickers_alive "$(alive "$P1")"
 
 step saveas-savepage
-# Ctrl+S three ways: QEMU's keyboard (QMP send-key, a USB keyboard to the guest like Beanjar's VNC keyboard), then
-# vkbd (uinput). DevTools key events can't reach Chrome's shortcuts on Linux (no native event). A key logger on
-# the page shows which keys arrive there.
+# Ctrl+S from QEMU's keyboard (QMP send-key: a USB keyboard to the guest, like Beanjar's VNC keyboard). DevTools key
+# events can't reach Chrome's shortcuts on Linux (no native event), and a uinput keyboard isn't routed by webOS.
+# The first key after the keyboard wakes up loses its modifier, so Shift goes first. A key logger on the page shows
+# what arrived; MemAvailable and webOS's close reason tell a memory close (Beanjar 10.3.2 preloads Home) from a crash.
 timeout 60 python3 /w/iss.py nav "$LAB" >/dev/null 2>&1; sleep 3
 timeout 60 python3 /w/sv.py savepage cnlab >/dev/null 2>&1   # brings the lab tab to the front
 J "(()=>{window.KEYS=[];addEventListener('keydown',e=>KEYS.push((e.ctrlKey?'C-':'')+e.key),true);return 'logging'})()" >/dev/null
 res savepage_front "$(fg | tail -1)"
-res qemu_usb "$(qmp '{"execute":"human-monitor-command","arguments":{"command-line":"info usb"}}' 2>&1 | tr '\n' ' ' | cut -c1-300)"
-qkey() { qmp "{\"execute\":\"send-key\",\"arguments\":{\"keys\":[{\"type\":\"qcode\",\"data\":\"ctrl\"},{\"type\":\"qcode\",\"data\":\"$1\"}],\"hold-time\":150}}" 2>&1 | tail -1 | cut -c1-120; }
-TABS0=$(curl -s -m 5 http://127.0.0.1:9222/json/list | grep -c '"type": "page"')
-res savepage_qmp_1 "$(qkey s)"
+qkeys() { qmp "{\"execute\":\"send-key\",\"arguments\":{\"keys\":[$1],\"hold-time\":150}}" 2>&1 | tail -1 | cut -c1-120; }
+mem() { gsh "awk '/MemAvailable/{print \$2/1024}' /proc/meminfo" | tail -1 | cut -d. -f1; }
+qkeys '{"type":"qcode","data":"shift"}' >/dev/null; sleep 2
+res savepage_1_mem_before "$(mem)"
+res savepage_qmp_1 "$(qkeys '{"type":"qcode","data":"ctrl"},{"type":"qcode","data":"s"}')"
 sleep 20
-res savepage_1 "$(ls_dl)"
-res savepage_keys_1 "$(J "JSON.stringify(window.KEYS)")"
-res savepage_qmp_2 "$(qkey s)"
+res savepage_1 "$(ls_dl) pid $(cpid) mem $(mem)"
+res savepage_qmp_2 "$(qkeys '{"type":"qcode","data":"ctrl"},{"type":"qcode","data":"s"}')"
 sleep 20
-res savepage_2 "$(ls_dl)"
-res shortcut_probe_qmp "$(qkey t); pages $TABS0 -> $(curl -s -m 5 http://127.0.0.1:9222/json/list | grep -c '"type": "page"')"
-res savepage_vkbd "$(gsh "/tmp/vkbd ctrl+s 4" | tr '\n' ' ')"
-sleep 20
-res savepage_3 "$(ls_dl)"
-res savepage_keys_all "$(J "JSON.stringify(window.KEYS)")"
-for t in $(curl -s -m 5 http://127.0.0.1:9222/json/list | python3 -c 'import json,sys;[print(t["id"]) for t in json.load(sys.stdin) if t.get("type")=="page" and "newtab" in t.get("url","")]' 2>/dev/null); do curl -s -m 5 "http://127.0.0.1:9222/json/close/$t" >/dev/null; done
+res savepage_2 "$(ls_dl) pid $(cpid) mem $(mem)"
+res savepage_keys "$(J "JSON.stringify(window.KEYS)")"
+res savepage_closes "$(gsh "grep -a -h -E 'APP_CLOSED|memoryReclaim|autoReload' /var/log/messages | grep -a sarahahzub.chromium | cut -c1-200 | tail -n 4" | tr '\n' '|' | cut -c1-800)"
 res savepage_alive "$(alive "$P1")"
 shot saveas-after-savepage >/dev/null
 
