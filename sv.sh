@@ -24,10 +24,18 @@ cdp_up() { local t=$(date +%s); while [ $(( $(date +%s) - t )) -lt $1 ]; do
 J() { timeout ${2:-100} python3 /w/iss.py eval "$1" ${3:-90} 2>&1 | tail -1 | cut -c1-700; }   # in the lab tab
 X() { timeout ${2:-120} python3 /w/sv.py ext "$EID" "$1" ${3:-90} 2>&1 | tail -1 | cut -c1-700; }   # in the test extension
 cpid() { gsh "pgrep -o -f '$ID/browser/chrome --'" | tail -1 | tr -dc 0-9; }
-launch() { gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\",\"params\":{\"target\":\"$LAB\"}}'" >/dev/null; sleep 25; fwd
+launch() { # $1 name. Launches with the lab page; once more if no browser came up within 60 s
+	local n t
+	for n in 1 2; do
+		gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\",\"params\":{\"target\":\"$LAB\"}}'" >> "$B/launch-$1.txt"
+		t=$(date +%s); while [ -z "$(cpid)" ] && [ $(( $(date +%s) - t )) -lt 60 ]; do sleep 5; done
+		[ -n "$(cpid)" ] && break
+		res "launch_$1_try$n" "no browser after 60 s, front $(fg | tail -1), $(gsh "tail -n 3 $T/browser.log $T/start-check.log 2>/dev/null" | tr '\n' ' ' | cut -c1-300)"
+	done
+	sleep 15; fwd
 	cdp_up 150 && res "cdp_$1" up || res "cdp_$1" never; sleep 5; }
 close() { gsh "luna-send -n 1 $LS/closeByAppId '{\"id\":\"$ID\"}'" >/dev/null; local t=$(date +%s)
-	while [ -n "$(cpid)" ] && [ $(( $(date +%s) - t )) -lt 40 ]; do sleep 3; done; local p=$(cpid); [ -n "$p" ] && gsh "kill -9 $p" >/dev/null; }
+	while [ -n "$(cpid)" ] && [ $(( $(date +%s) - t )) -lt 40 ]; do sleep 3; done; local p=$(cpid); [ -n "$p" ] && gsh "kill -9 $p" >/dev/null; sleep 8; }
 ls_dl() { gsh "cd '$DL' 2>/dev/null && for f in *; do [ -e \"\$f\" ] || continue; if [ -d \"\$f\" ]; then echo \"\$f/ (dir, \$(ls \"\$f\" | wc -l) files)\"; else echo \"\$f \$(stat -c %s \"\$f\")\"; fi; done" | tr '\n' '|' | cut -c1-900; }
 alive() { local p=$(cpid); [ "$p" = "$1" ] && echo "same pid $p" || echo "CHANGED: was $1, now ${p:-none}"; }
 
@@ -83,6 +91,8 @@ res savepage_1 "$(ls_dl)"
 res savepage_key_2 "$(timeout 60 python3 /w/sv.py savepage cnlab 2>&1 | tail -1 | cut -c1-200)"
 sleep 20
 res savepage_2 "$(ls_dl)"
+# do shortcuts sent through DevTools reach the browser at all? (tells "Save page failed" from "never asked")
+res shortcut_probe "$(timeout 60 python3 /w/sv.py newtab cnlab 2>&1 | tail -1 | cut -c1-250)"
 shot saveas-after-savepage >/dev/null
 
 step saveas-readonly
@@ -128,7 +138,7 @@ sleep 12
 res pref_links "$(gsh "cd '$DL' && for f in cn-pref*; do echo \"\$f \$(stat -c %s \"\$f\")\"; done" | tr '\n' '|')"
 res pref_ext "$(X "dl('${LAB}dl.bin','cn-pref-ext.bin',false)")"
 res pref_alive "$(alive "$P2")"
-res downloads_page "$(timeout 60 python3 /w/iss.py downloads 2>&1 | tail -1 | cut -c1-900)"
+res downloads_all "$(X "find({}).then(a=>a.map(d=>[d.file.split('/').pop(),d.state,d.error].join(' ')))" | cut -c1-900)"
 res log_2 "$(gsh "grep -a 'cn-dl:' $T/browser.log | cut -c1-160 | tail -n 8" | tr '\n' '|' | cut -c1-900)"
 res crash_2 "$(gsh "grep -a -c -E 'Received signal|Check failed|FATAL|fatal signal' $T/browser.log $T/media.log" | tr '\n' ' ')"
 res dl_after "$(ls_dl)"

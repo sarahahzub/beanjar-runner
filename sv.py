@@ -5,10 +5,11 @@
 #   sv.py savepage MATCH         bring the tab whose URL contains MATCH to the front and press Ctrl+S in it. With a
 #                                nativeKeyCode the key event goes back to the browser when the page doesn't use it,
 #                                so Chrome's Save page shortcut runs (InputHandler::DispatchKeyEvent)
+#   sv.py newtab MATCH           the same with Ctrl+T: do shortcuts sent this way reach the browser? (closes the tab)
 #   sv.py targets                type and url of every target
-import json, sys, time
+import json, sys, time, urllib.request
 sys.path.insert(0, "/w")
-from cdp import Conn, get, tab_like
+from cdp import BASE, Conn, get, tab_like
 
 
 def ext_target(eid):
@@ -51,22 +52,35 @@ if cmd == "ext":
             break
         time.sleep(1)
     print(json.dumps(evaluate(t, js, timeout))[:1500])
-elif cmd == "savepage":
+elif cmd in ("savepage", "newtab"):
+    # savepage: Ctrl+S. newtab: Ctrl+T, a probe that shortcuts sent this way reach the browser at all (prints the
+    # number of tabs before and after, then closes the new one)
     m = sys.argv[2]
     ts = [t for t in get("/json/list") if tab_like(t) and m in t.get("url", "")]
     if not ts:
         print(json.dumps({"error": "no tab matching " + m}))
         sys.exit(0)
+    before = [t["id"] for t in get("/json/list") if tab_like(t)]
     c = Conn(ts[0]["webSocketDebuggerUrl"])
     c.call("Page.bringToFront")
     time.sleep(1)
     ctrl = {"key": "Control", "code": "ControlLeft", "windowsVirtualKeyCode": 17, "nativeKeyCode": 37}
-    s = {"key": "s", "code": "KeyS", "windowsVirtualKeyCode": 83, "nativeKeyCode": 39}
+    if cmd == "savepage":
+        k = {"key": "s", "code": "KeyS", "windowsVirtualKeyCode": 83, "nativeKeyCode": 39}
+    else:
+        k = {"key": "t", "code": "KeyT", "windowsVirtualKeyCode": 84, "nativeKeyCode": 28}
     out = []
-    for ev in (dict(ctrl, type="rawKeyDown", modifiers=2), dict(s, type="rawKeyDown", modifiers=2),
-               dict(s, type="keyUp", modifiers=2), dict(ctrl, type="keyUp", modifiers=0)):
+    for ev in (dict(ctrl, type="rawKeyDown", modifiers=2), dict(k, type="rawKeyDown", modifiers=2),
+               dict(k, type="keyUp", modifiers=2), dict(ctrl, type="keyUp", modifiers=0)):
         r = c.call("Input.dispatchKeyEvent", ev, 20)
         out.append("error" not in r)
-    print(json.dumps({"url": ts[0].get("url"), "sent": out}))
+    res = {"url": ts[0].get("url"), "sent": out}
+    if cmd == "newtab":
+        time.sleep(4)
+        new = [t for t in get("/json/list") if tab_like(t) and t["id"] not in before]
+        res.update(tabs_before=len(before), new_tabs=[t.get("url", "")[:60] for t in new])
+        for t in new:
+            urllib.request.urlopen("http://%s/json/close/%s" % (BASE.split("//")[1], t["id"]), timeout=10).read()
+    print(json.dumps(res))
 elif cmd == "targets":
     print(json.dumps([[t.get("type"), t.get("url", "")[:100]] for t in get("/json/list")]))
