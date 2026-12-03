@@ -160,6 +160,8 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = dlonly ]; then
 	ISS_DL_ONLY=1; . /w/iss.sh  # the downloads part of issues mode only
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = saveas ]; then
 	. /w/sv.sh  # WebOS-Chromium #44, patch 0074: saving without a file dialog
+elif [ -n "$booted" ] && [ "${MODE:-smoke}" = country ]; then
+	. /w/country.sh  # WebOS-Chromium: the TV's country for search engines, native messaging for TV Tools
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = prefdbg ]; then
 	. /w/prefdbg.sh
 elif [ -n "$booted" ]; then
