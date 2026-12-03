@@ -34,7 +34,11 @@ case "$REL" in
 	*) while [ "$(gsh "cut -d. -f1 /proc/uptime" | tail -1 | tr -dc 0-9)" -lt 380 ] 2>/dev/null; do sleep 10; done ;;
 esac
 gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\",\"params\":{\"target\":\"$LAB\"}}'" >/dev/null; sleep 25; fwd; cdp_up 150 && res cdp up || res cdp never
-res off_click "$(timeout 60 python3 /w/ks.py page options.html "(()=>{const b=document.querySelector('button[data-group=screenSaver][data-value=off]');if(!b)return 'no button';b.click();return 'clicked'})()" 2>&1 | tail -1)"
+for n in 1 2 3 4; do
+	r=$(timeout 60 python3 /w/ks.py page options.html "(()=>{const b=document.querySelector('button[data-group=screenSaver][data-value=off]');if(!b)return 'no button';b.click();return 'clicked'})()" 2>&1 | tail -1)
+	[ "$r" = '"clicked"' ] && break; sleep 4
+done
+res off_click "$r (try $n)"
 sleep 4; res off_keep "$(keep)"
 timeout 60 python3 /w/iss.py nav "$LAB" >/dev/null 2>&1   # the lab tab in front again (the options page opened as a tab)
 seen front
