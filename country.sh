@@ -34,10 +34,25 @@ close() { gsh "luna-send -n 1 $LS/closeByAppId '{\"id\":\"$ID\"}'" >/dev/null; l
 	while [ -n "$(cpid)" ] && [ $(( $(date +%s) - t )) -lt 40 ]; do sleep 3; done; local p=$(cpid); [ -n "$p" ] && gsh "kill -9 $p" >/dev/null; sleep 8; }
 country2() { gsh "luna-send -n 1 -w 5000 $SET/getSystemSettings '$KEYS'" | grep -o '"smartServiceCountryCode2": *"[^"]*"' | head -1 | cut -d'"' -f4; }
 chrome_state() { # $1 name: what Chrome offers and stores
-	res "engines_$1" "$(timeout 90 python3 /w/cc.py engines 2>&1 | tail -1 | cut -c1-700)"
 	res "targets_$1" "$(timeout 30 python3 /w/cc.py targets 2>&1 | tail -1 | cut -c1-600)"
+	res "engines_$1" "$(timeout 90 python3 /w/cc.py engines 2>&1 | tail -1 | cut -c1-700)"
 	res "prefs_$1" "$(gsh "grep -o -E '\"country_id[a-z_]*\":-?[0-9]+|\"countryid_at_install\":-?[0-9]+|\"choice_screen[a-z_]*\":[^,}]*' '$P' | sort -u | tr '\n' ' '" | tail -1 | cut -c1-300)"
-	shot "country-$1" >/dev/null; }
+	shot "country-$1" >/dev/null
+	res "alive_$1" "$([ -n "$(cpid)" ] && echo running || echo GONE) front=$(fg | tail -1)"
+	gsh "tail -n 60 $T/browser.log; echo ----; tail -n 20 $T/media.log" > "$B/browser-$1.log"; }
+webdata() { # $1 name, after close: Chrome's search engine table and the country it was built for
+	gsh "base64 '$H/profile/Default/Web Data'" | grep -v '^no root' | base64 -d > "$B/webdata-$1.db" 2>/dev/null
+	res "webdata_$1" "$(python3 - "$B/webdata-$1.db" <<'PY'
+import sqlite3, sys
+try:
+    c = sqlite3.connect(sys.argv[1])
+    meta = dict(c.execute("select key, value from meta"))
+    kw = [r[0] + ("#%d" % r[1] if r[1] else "") for r in c.execute("select short_name, prepopulate_id from keywords order by id")]
+    print("country=%s version=%s engines=%s" % (meta.get("Builtin Keyword Country"), meta.get("Builtin Keyword Version"), ",".join(kw)))
+except Exception as e:
+    print("error", e)
+PY
+)"; }
 
 step country-prep
 (timeout 5400 beanjar vnc start tv1 >"$OUT/logs/vnc.log" 2>&1 &); sleep 15
@@ -64,31 +79,36 @@ res root_localeinfo "$(gsh "luna-send -n 1 -w 5000 $SET/getSystemSettings '{\"ke
 res root_sdx "$(gsh "luna-send -n 1 -w 5000 luna://com.webos.service.sdx/getHttpHeaderForServiceRequest '{}'" | tr -d '\n' | tr -s ' ' | grep -o -i -E '"X-Device-(Country|Language)[^,]*' | tr '\n' ' ' | cut -c1-300)"
 res root_locales "$(gsh 'ls /usr/lib/locale 2>&1 | head -5 | tr "\n" " "; echo "| locale -a: $(locale -a 2>&1 | head -5 | tr "\n" " ")"' | tail -1 | cut -c1-300)"
 CC=$(country2); res tv_country2 "${CC:-none}"
+CFILES=$(gsh "grep -rl -s smartServiceCountryCode2 /var/luna /var/lib /var/palm /mnt/lg/cmn_data /etc/prefs 2>/dev/null | head -n 8" | grep ^/ | tr '\n' ' ')
+res root_country_files "${CFILES:-none}"
 
 # ---- what the app itself can learn, in its jail (a block at the start of run.sh) ----
 step country-jail
 gsh "cat $APPDIR/bin/run.sh" > "$B/run.sh.orig"
-python3 - "$B/run.sh.orig" "$B/run.sh.probe" "$KEYS" <<'EOF'
+python3 - "$B/run.sh.orig" "$B/run.sh.probe" "$KEYS" "$CFILES" <<'EOF'
 import sys
-src, dst, keys = sys.argv[1], sys.argv[2], sys.argv[3]
-probe = r'''
+src, dst, keys, files = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+probe = r"""
 # ---- beanjar country probe ----
 { cs() { read -r u _ < /proc/uptime; echo "${u%.*}${u#*.}"; }
+  q() { # $1 label, $2 uri, $3 payload: one luna-send-pub call, its time and answer
+    r=$(sleep 4 | { a=$(cs); luna-send-pub -n 1 -w 3000 "$2" "$3" 2>&1 | tr -d '\n' | cut -c1-400; b=$(cs); echo " [$(( (b - a) * 10 )) ms]"; })
+    echo "$1: $r"; }
   echo "id: $(id)"
-  echo "env: LANG=$LANG LC_ALL=$LC_ALL LC_MESSAGES=$LC_MESSAGES LANGUAGE=$LANGUAGE"
-  echo "tools: $(ls -l /usr/bin/luna-send-pub /usr/bin/luna-send /usr/bin/od /bin/od 2>&1 | tr '\n' ' ')"
-  echo "locales: $(ls /usr/lib/locale 2>&1 | head -5 | tr '\n' ' ') | $(locale -a 2>&1 | head -5 | tr '\n' ' ')"
-  for tool in luna-send-pub luna-send; do
-    for q in 'KEYS' '{"keys":["localeInfo"]}'; do
-      a=$(cs); r=$(sleep 6 | $tool -n 1 -w 5000 luna://com.webos.service.settings/getSystemSettings "$q" 2>&1 | tr -d '\n' | cut -c1-400); b=$(cs)
-      echo "$tool settings $(echo "$q" | cut -c1-30) $(( (b - a) * 10 )) ms: $r"
-    done
-    a=$(cs); r=$(sleep 6 | $tool -n 1 -w 5000 luna://com.webos.applicationManager/getForegroundAppInfo '{}' 2>&1 | tr -d '\n' | cut -c1-300); b=$(cs)
-    echo "$tool foreground $(( (b - a) * 10 )) ms: $r"
-  done
-} > "$T/cprobe.txt" 2>&1
+  echo "env: LANG=$LANG LC_ALL=$LC_ALL"
+  q opt_all luna://com.webos.service.settings/getSystemSettings 'KEYS'
+  q opt_country luna://com.webos.service.settings/getSystemSettings '{"category":"option","keys":["country"]}'
+  q opt_cc2 luna://com.webos.service.settings/getSystemSettings '{"category":"option","keys":["smartServiceCountryCode2"]}'
+  q nocat_cc2 luna://com.webos.service.settings/getSystemSettings '{"keys":["smartServiceCountryCode2"]}'
+  q old_service luna://com.webos.settingsservice/getSystemSettings 'KEYS'
+  q localeinfo luna://com.webos.service.settings/getSystemSettings '{"keys":["localeInfo"]}'
+  q sdx luna://com.webos.service.sdx/getHttpHeaderForServiceRequest '{}'
+  q tvdevice luna://com.webos.service.tv.systemproperty/getSystemInfo '{"keys":["modelName","countryGroup","sdkVersion"]}'
+  for f in FILES; do [ -e "$f" ] && echo "file $f: $(head -c 300 "$f" 2>&1 | tr '\n' ' ' | grep -o -E '.{0,40}(smartServiceCountryCode2|"country").{0,40}' | head -2 | tr '\n' ' ')"; done
+} > "$T/cprobe.txt" 2>&1 &
+# in the background: the browser starts as usual meanwhile (each call holds its stdin open for 4 s, as luna-send needs)
 # ---- end of probe ----
-'''.replace("KEYS", keys)
+""".replace("KEYS", keys).replace("FILES", files)
 s = open(src).read()
 anchor = 'chmod 700 "$T"\n'
 assert anchor in s, "anchor missing"
@@ -96,7 +116,7 @@ open(dst, "w").write(s.replace(anchor, anchor + probe, 1))
 EOF
 gsh_in "cat > $APPDIR/bin/run.sh" < "$B/run.sh.probe" >/dev/null
 res probe_installed "$(gsh "grep -c 'beanjar country probe' $APPDIR/bin/run.sh" | tail -1)"
-gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\"}'" >/dev/null; sleep 60
+gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\"}'" >/dev/null; sleep 70
 gsh "cat $T/cprobe.txt" > "$B/cprobe.txt"
 res jail_probe "$(tr '\n' '|' < "$B/cprobe.txt" | cut -c1-1800)"
 close
@@ -137,12 +157,13 @@ esac
 step country-chrome-default
 launch default
 ( while sleep 45; do timeout 40 beanjar screensaver stop tv1 >/dev/null 2>&1; done ) & SSLOOP=$!
-chrome_state default
-res internals_default "$(timeout 60 python3 /w/cc.py internals 2>&1 | tail -1 | cut -c1-700)"
 res nm_send "$(timeout 60 python3 /w/sv.py ext "$EID" "nm('io.github.sarahahzub.chromium', {keepScreenOn: true})" 40 2>&1 | tail -1 | cut -c1-400)"
 res nm_host_log "$(gsh "cat $T/nmhost.log 2>&1" | tr '\n' '|' | cut -c1-500)"
+res nm_alive "$([ -n "$(cpid)" ] && echo running || echo GONE)"
+chrome_state default
+res internals_default "$(timeout 60 python3 /w/cc.py internals 2>&1 | tail -1 | cut -c1-700)"
 res nm_browser_log "$(gsh "grep -a -i -E 'native|messaging' $T/browser.log | cut -c1-200 | tail -n 5" | tr '\n' '|' | cut -c1-700)"
-close
+close; webdata default
 
 # ---- with the TV's own country ----
 step country-flag-tv
@@ -151,7 +172,7 @@ gsh "printf '%s\n' --remote-debugging-port=9222 '--load-extension=$TVT,$NMDIR' -
 launch tv
 chrome_state "tv_$CCF"
 res internals_tv "$(timeout 60 python3 /w/cc.py internals 2>&1 | tail -1 | cut -c1-700)"
-close
+close; webdata tv
 
 # ---- the TV's country changed to an EEA country (Germany): settings, then Chrome ----
 step country-de
@@ -162,17 +183,17 @@ gsh "printf '%s\n' --remote-debugging-port=9222 '--load-extension=$TVT,$NMDIR' -
 launch de
 sleep 10
 chrome_state de
-close
+close; webdata de
 # and back to the TV's country with the same profile (the list must follow)
 gsh "printf '%s\n' --remote-debugging-port=9222 '--load-extension=$TVT,$NMDIR' --search-engine-choice-country=$CCF > $T/browser.flags" >/dev/null
 launch back
 chrome_state "back_$CCF"
-close
+close; webdata back
 # and without the flag again (what a user who goes back to an older version would see)
 gsh "printf '%s\n' --remote-debugging-port=9222 '--load-extension=$TVT,$NMDIR' > $T/browser.flags" >/dev/null
 launch noflag
 chrome_state noflag
-close
+close; webdata noflag
 
 step country-cleanup
 kill $SSLOOP 2>/dev/null
