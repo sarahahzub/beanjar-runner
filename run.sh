@@ -170,6 +170,8 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = keepscreenbg ]; then
 	. /w/ksbg.sh  # WebOS-Chromium #45: screen saver setting Off with another app in front
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = ssverify ]; then
 	. /w/ssv.sh  # WebOS-Chromium #45: does Screen saver Off keep the screen saver away
+elif [ -n "$booted" ] && [ "${MODE:-smoke}" = ssprobe ]; then
+	. /w/ssprobe.sh  # why the screen saver never starts on some firmwares
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = prefdbg ]; then
 	. /w/prefdbg.sh
 elif [ -n "$booted" ]; then
