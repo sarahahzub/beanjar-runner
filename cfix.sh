@@ -66,12 +66,11 @@ esac
 H=
 
 step countryfix-first
-gsh "luna-send -n 1 $LS/launch '{\"id\":\"$ID\"}'" >/dev/null
-t=$(date +%s); while [ -z "$(cpid)" ] && [ $(( $(date +%s) - t )) -lt 60 ]; do sleep 2; done
-CP=$(cpid); H=$(gsh "tr '\\0' '\\n' < /proc/$CP/environ | sed -n 's/^HOME=//p'" | tail -1); res home "$H"
-sleep 25
-res country_first "$(gsh "cat $T/country.txt 2>&1; echo '|kept:'; cat $H/country 2>&1; echo '|flag:'; tr '\\0' '\\n' < /proc/$CP/cmdline | grep -- '--search-engine-choice-country'" | tr '\n' ' ' | tr -s ' ' | cut -c1-400)"
-shot cfix-first >/dev/null
+# the profile home of a fresh install (run.sh: $D/data); the country file is $H/country
+H=$APPDIR/data; res home "$H"
+res kept_before "$(gsh "cat $H/country 2>&1" | tail -1)"
+launch first
+res chrome_runs "$(gsh "pgrep -f '$ID/browser/chrome --' | wc -l" | tail -1) processes, front $(fg | tail -1), early-exit: $(gsh "cat $H/early-exit.log 2>/dev/null | head -n 3" | tr '\n' ' ' | cut -c1-200)"
 close; webdata first
 
 step countryfix-second
