@@ -71,6 +71,7 @@ H=$APPDIR/data; res home "$H"
 res kept_before "$(gsh "cat $H/country 2>&1" | tail -1)"
 launch first
 res chrome_runs "$(gsh "pgrep -f '$ID/browser/chrome --' | wc -l" | tail -1) processes, front $(fg | tail -1), early-exit: $(gsh "cat $H/early-exit.log 2>/dev/null | head -n 3" | tr '\n' ' ' | cut -c1-200)"
+res launcher_probe "$(gsh "grep -a PROBE $T/media.log | sed 's/.*screensaver: //' | cut -c1-300" | tr '\n' '|' | cut -c1-900)"
 close; webdata first
 
 step countryfix-second
