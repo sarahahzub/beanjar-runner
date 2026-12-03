@@ -164,6 +164,8 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = country ]; then
 	. /w/country.sh  # WebOS-Chromium: the TV's country for search engines, native messaging for TV Tools
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = keepscreen ]; then
 	. /w/ks.sh  # WebOS-Chromium #45: TV Tools' screen saver setting
+elif [ -n "$booted" ] && [ "${MODE:-smoke}" = countryfix ]; then
+	. /w/cfix.sh  # WebOS-Chromium: the TV's country passed to Chrome (search engines)
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = prefdbg ]; then
 	. /w/prefdbg.sh
 elif [ -n "$booted" ]; then
