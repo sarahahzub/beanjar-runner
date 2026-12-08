@@ -174,6 +174,8 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = ssprobe ]; then
 	. /w/ssprobe.sh  # why the screen saver never starts on some firmwares
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = ksrestart ]; then
 	. /w/ksr.sh  # WebOS-Chromium #45: Screen saver Off across browser restarts
+elif [ -n "$booted" ] && [ "${MODE:-smoke}" = perfab ]; then
+	. /w/perfab.sh  # speed A/B of /w/base.ipk against /w/brave.ipk (#43/#49 PGO)
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = prefdbg ]; then
 	. /w/prefdbg.sh
 elif [ -n "$booted" ]; then
