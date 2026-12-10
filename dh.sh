@@ -55,9 +55,9 @@ document.body.appendChild(v);let err="";v.onerror=()=>{err="media error "+(v.err
 try{if(mse==="file"){v.src=u}else{const ms=new MediaSource();v.src=URL.createObjectURL(ms);
 await new Promise(r=>ms.addEventListener("sourceopen",r,{once:true}));const sb=ms.addSourceBuffer(mse);
 const b=await (await fetch(u)).arrayBuffer();sb.appendBuffer(b);await new Promise(r=>sb.addEventListener("updateend",r,{once:true}));
-ms.endOfStream()}}catch(e){return JSON.stringify({setup:e.name+": "+e.message})}
-v.volume=0.5;try{await v.play()}catch(e){err=err||("play: "+e.name)}
-const t0=Date.now();while(Date.now()-t0<25000&&!err&&v.currentTime<3)await new Promise(r=>setTimeout(r,250));
+ms.endOfStream();if(sb.buffered.length&&sb.buffered.start(0)>0)v.currentTime=sb.buffered.start(0)}}catch(e){return JSON.stringify({setup:e.name+": "+e.message})}
+v.volume=0.5;try{const r=await Promise.race([v.play().then(()=>1),new Promise(r=>setTimeout(()=>r(0),20000))]);if(!r)err=err||"play: no start in 20 s"}catch(e){err=err||("play: "+e.name)}
+const s0=v.currentTime,t0=Date.now();while(Date.now()-t0<25000&&!err&&v.currentTime-s0<3)await new Promise(r=>setTimeout(r,250));
 const o={t:Math.round(v.currentTime*10)/10,err,rs:v.readyState,w:v.videoWidth,h:v.videoHeight,paused:v.paused,
 audio:v.webkitAudioDecodedByteCount,vq:(v.getVideoPlaybackQuality?v.getVideoPlaybackQuality().totalVideoFrames:-1)};
 v.pause();return JSON.stringify(o)})'
