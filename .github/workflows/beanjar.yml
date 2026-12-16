@@ -1,81 +1,46 @@
-# Boot LG firmware in Beanjar (webosbrew/beanjar v0.6.0) on free GitHub runners and smoke-test it.
-# The firmware is downloaded from LG's own server (gscs-b2c.lge.com) at run time; it is never
-# committed or uploaded (the artifact holds only screenshots, logs and results).
-name: beanjar
-
+name: BeanJar ATL
 on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: 'JSON list of {name, fileid, kernel (x86-64|default), runner}'
+        description: 'JSON array of {name,fileid,kernel} using an LG firmware file ID'
         required: true
-      boot_min:
-        description: minutes to wait for the TV UI
-        default: "25"
-      mode:
-        description: smoke | bench | cpu | brave
-        default: smoke
-      ipk_url:
-        description: brave mode, the IPK to test
-        default: https://github.com/sarahahzub/Beta-Apps/releases/download/brave-beta-v1.99.5852/com.brave.browser_1.99.5852_arm.ipk
-      ipk_sha256:
-        description: brave mode, its sha256
-        default: 2eb22f3139b06f14903e3804caccaf24ca1611551b9551dcbf5c299e0fb357e2
-
+        default: '[{"name":"webOS-9.2.2","fileid":"VjAQe5XrsssF6X6uil93sQ","kernel":"x86-64"}]'
 permissions:
   contents: read
-
 jobs:
   tv:
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         include: ${{ fromJSON(inputs.jobs) }}
-    name: ${{ matrix.name }} (${{ matrix.kernel }}, ${{ matrix.runner }})
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ inputs.mode == 'brave' && 110 || 75 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 155
+    name: ${{ matrix.name }} (${{ matrix.kernel }})
     steps:
       - uses: actions/checkout@v4
-      - name: Host facts
-        run: |
-          nproc; free -m | head -2; ls -l /dev/kvm /dev/dri 2>&1 | head -5
-          df -h / | tail -1
-      - name: Download and check the IPK (brave mode)
-        if: inputs.mode == 'brave'
-        env:
-          IPK_URL: ${{ inputs.ipk_url }}
-          IPK_SHA: ${{ inputs.ipk_sha256 }}
-        run: |
-          curl -sS -L --retry 3 -o brave.ipk "$IPK_URL"
-          ls -l brave.ipk
-          echo "$IPK_SHA  brave.ipk" | sha256sum -c -
-      - name: Download firmware from LG
+        with:
+          persist-credentials: false
+      - name: Fetch public releases and boot an isolated TV
         env:
           FILEID: ${{ matrix.fileid }}
-        run: |
-          mkdir -p fw
-          curl -sS -L --retry 3 -o fw/fw.zip -D fw/headers.txt "https://gscs-b2c.lge.com/downloadFile?fileId=${FILEID}"
-          grep -i content-disposition fw/headers.txt || true
-          ls -l fw/fw.zip; sha256sum fw/fw.zip | tee fw/zip.sha256
-          df -h / | tail -1
-      - name: Beanjar in debian:trixie
-        env:
           KERNEL: ${{ matrix.kernel }}
-          BOOT_MIN: ${{ inputs.boot_min }}
-          MODE: ${{ inputs.mode }}
+        run: bash atl-test.sh
+      - name: Record results
+        if: always()
         run: |
-          mkdir -p out && cp fw/zip.sha256 fw/headers.txt out/
-          sudo docker run --rm --privileged --device /dev/kvm -v "$PWD:/w" \
-            -e FW_ZIP=/w/fw/fw.zip -e KERNEL="$KERNEL" -e BOOT_MIN="$BOOT_MIN" -e MODE="$MODE" -e OUT=/w/out \
-            debian:trixie bash /w/run.sh
-          echo "---- results"; cat out/results.txt
-      - name: Readable outputs
+          if test -s out/results.txt; then
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+            cat out/results.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: sudo chmod -R a+rwX out || true
-      - name: Upload
-        if: always()
-        uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
-          name: bj-${{ matrix.name }}-${{ matrix.kernel }}-${{ matrix.runner }}
-          path: out
-          if-no-files-found: warn
+          name: observations-${{ strategy.job-index }}
+          retention-days: 5
+          path: |
+            out/results.txt
+            out/evidence/*.png
