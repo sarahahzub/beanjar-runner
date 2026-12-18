@@ -178,6 +178,8 @@ elif [ -n "$booted" ] && [ "${MODE:-smoke}" = ksrestart ]; then
 	. /w/ksr.sh  # WebOS-Chromium #45: Screen saver Off across browser restarts
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = perfab ]; then
 	. /w/perfab.sh  # speed A/B of /w/base.ipk against /w/brave.ipk (#43/#49 PGO)
+elif [ -n "$booted" ] && [ "${MODE:-smoke}" = startmem ]; then
+	. /w/startmem.sh  # WebOS-Chromium #55: memory at start per first page
 elif [ -n "$booted" ] && [ "${MODE:-smoke}" = prefdbg ]; then
 	. /w/prefdbg.sh
 elif [ -n "$booted" ]; then
