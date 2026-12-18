@@ -7,7 +7,7 @@
 #   MODE     smoke | bench | cpu | brave (brave.sh: install and test /w/brave.ipk) | dpad (dpad.sh: remote D-pad test) | extkb (extkb.sh: keyboard in an extension popup) | launch (launch.sh: does the IPK start) | fullscreen (fs.sh: issue #39, does fullscreen stay) | lab (lab.sh: test lab page, fonts, media, screen saver)
 set -u
 export DEBIAN_FRONTEND=noninteractive VM_SYSTEMD=0
-OUT=${OUT:-/w/out}; BOOT_MIN=${BOOT_MIN:-25}; KERNEL=${KERNEL:-x86-64}; V=0.6.0
+OUT=${OUT:-/w/out}; BOOT_MIN=${BOOT_MIN:-25}; KERNEL=${KERNEL:-x86-64}; V=${BJ_V:-0.6.0}  # a job's "beanjar" field picks another release (W19H needs 0.8.1+)
 mkdir -p "$OUT/shots" "$OUT/logs"
 R=$OUT/results.txt; : > "$R"
 T0=$(date +%s)
