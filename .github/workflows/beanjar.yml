@@ -95,7 +95,10 @@ jobs:
           echo "---- results"; cat out/results.txt
       - name: Readable outputs
         if: always()
-        run: sudo chmod -R a+rwX out || true
+        run: |
+          sudo chmod -R a+rwX out || true
+          # upload-artifact refuses names with ':' (webOS crash reports have them)
+          find out -depth -name '*[:<>|*?"]*' -execdir bash -c 'mv -- "$1" "$(printf %s "$1" | tr ":<>|*?\"" "_______")"' _ {} \; || true
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4

@@ -56,6 +56,8 @@ step lab-prep
 gsh "cat /etc/starfish-release; grep -E 'MemTotal|MemAvailable' /proc/meminfo" > "$B/guest.txt"
 res guest_release "$(head -1 "$B/guest.txt")"
 res lab_url_from_runner "$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$LAB_URL")"
+# how fast the lab server delivers the 1080p60 clip (15 MB) right now: a slow server delays the p60 start
+res lab_clip_dl "$(curl -s -m 120 -o /dev/null -w 'v1080p60 %{http_code} %{size_download} B in %{time_total} s' "${LAB_URL%/}/v1080p60.mp4")"
 gsh "ls /usr/share/fonts /usr/share/fonts/* 2>/dev/null | head -n 120; echo ====; ls /etc/fonts/conf.d 2>/dev/null; echo ====; (fc-list 2>/dev/null || echo no fc-list) | sed 's/:style.*//' | sort -u | head -n 80" > "$B/tv-fonts.txt"
 res tv_fonts "$(grep -i -o -E '(droid[a-z-]*|tinos[a-z-]*|noto[a-z-]*|lg ?display[a-z-]*|lgsmarthei[a-z-]*|emoji[a-z-]*)\.(ttf|otf|ttc)' "$B/tv-fonts.txt" | sort -u | tr '\n' ' ' | cut -c1-900)"
 
